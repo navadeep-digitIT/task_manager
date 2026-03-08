@@ -1,0 +1,78 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  admin
+  teacher
+  student
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  name          String   @db.VarChar(100)
+  email         String   @unique @db.VarChar(255)
+  password_hash String   @db.VarChar(255)
+  role          UserRole
+  refresh_token String?  @db.VarChar(500)
+  created_at    DateTime @default(now()) @db.Timestamptz()
+
+  created_tasks   Task[]           @relation("TaskCreator")
+  task_assignments TaskAssignment[]
+  
+  students_followed StudentTeacherLink[] @relation("TeacherRelation")
+  teachers_followed StudentTeacherLink[] @relation("StudentRelation")
+
+  @@map("users")
+}
+
+model Task {
+  id          Int      @id @default(autoincrement())
+  task_name   String   @db.VarChar(200)
+  description String?  @db.Text
+  created_at  DateTime @default(now()) @db.Timestamptz()
+  deadline    DateTime? @db.Timestamptz()
+  creator_id  Int
+  is_personal Boolean  @default(true)
+
+  creator     User             @relation("TaskCreator", fields: [creator_id], references: [id], onDelete: Cascade)
+  assignments TaskAssignment[]
+
+  @@map("tasks")
+}
+
+model TaskAssignment {
+  id          Int      @id @default(autoincrement())
+  task_id     Int
+  student_id  Int
+  status      String   @default("pending") @db.VarChar(20)
+  assigned_at DateTime @default(now()) @db.Timestamptz()
+
+  task    Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  student User @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@unique([task_id, student_id])
+  @@map("task_assignments")
+}
+
+model StudentTeacherLink {
+  student_id Int
+  teacher_id Int
+  linked_at  DateTime @default(now()) @db.Timestamptz()
+
+  student User @relation("StudentRelation", fields: [student_id], references: [id], onDelete: Cascade)
+  teacher User @relation("TeacherRelation", fields: [teacher_id], references: [id], onDelete: Cascade)
+
+  @@id([student_id, teacher_id])
+  @@map("student_teacher_link")
+}
