@@ -1,13 +1,27 @@
+/**
+ * @file page.tsx
+ * @description Landing page for the Task Manager application.
+ * Features a hero section with role-based entry points and an overview of platform features.
+ */
+
 import Header from "../components/Header";
 import Link from "next/link";
 
+/**
+ * Landing Page Component
+ * @returns {JSX.Element} The rendered landing page with hero and features sections.
+ */
 export default function Page() {
   return (
     <div className="min-h-screen bg-white flex flex-col">
+      {/* Shared navigation header */}
       <Header />
 
       <main className="flex-grow pt-16">
-        {/* Hero Section */}
+        {/* 
+          Hero Section: 
+          Introduces the value proposition and primary Call-To-Actions (CTAs).
+        */}
         <div className="relative overflow-hidden bg-gradient-to-b from-indigo-50 to-white">
           <div className="max-w-7xl mx-auto py-24 px-4 sm:px-6 lg:px-8">
             <div className="text-center relative z-10">
@@ -41,14 +55,17 @@ export default function Page() {
             </div>
           </div>
 
-          {/* Abstract Background Shapes */}
+          {/* Decorative Background Elements */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full pointer-events-none">
             <div className="absolute top-1/4 -left-12 w-64 h-64 bg-indigo-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
             <div className="absolute top-1/3 -right-12 w-96 h-96 bg-purple-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
           </div>
         </div>
 
-        {/* Features Section */}
+        {/* 
+          Features Section: 
+          Detailing specific platform capabilities like RBAC and Task Lifecycle.
+        */}
         <section id="features" className="py-24 bg-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-20">
@@ -59,7 +76,7 @@ export default function Page() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {/* Feature 1 */}
+              {/* Feature: Role-Based Access */}
               <div className="p-8 bg-gray-50 rounded-3xl border border-gray-100 hover:border-indigo-200 transition-colors group">
                 <div className="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-indigo-100 group-hover:scale-110 transition-transform">
                   <span className="text-white text-2xl">🔑</span>
@@ -73,7 +90,7 @@ export default function Page() {
                 </p>
               </div>
 
-              {/* Feature 2 */}
+              {/* Feature: Teacher Oversight */}
               <div className="p-8 bg-gray-50 rounded-3xl border border-gray-100 hover:border-indigo-200 transition-colors group">
                 <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform">
                   <span className="text-2xl">🧑‍🏫</span>
@@ -87,7 +104,7 @@ export default function Page() {
                 </p>
               </div>
 
-              {/* Feature 3 */}
+              {/* Feature: Smart Filtering */}
               <div className="p-8 bg-gray-50 rounded-3xl border border-gray-100 hover:border-indigo-200 transition-colors group">
                 <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform">
                   <span className="text-2xl">📅</span>
@@ -102,7 +119,7 @@ export default function Page() {
                 </p>
               </div>
 
-              {/* Feature 4 */}
+              {/* Feature: Secure Ownership */}
               <div className="p-8 bg-gray-50 rounded-3xl border border-gray-100 hover:border-indigo-200 transition-colors group">
                 <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform">
                   <span className="text-2xl">🛡️</span>
@@ -116,7 +133,7 @@ export default function Page() {
                 </p>
               </div>
 
-              {/* Feature 5 */}
+              {/* Feature: Full CRUD */}
               <div className="p-8 bg-gray-50 rounded-3xl border border-gray-100 hover:border-indigo-200 transition-colors group">
                 <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform">
                   <span className="text-2xl">⚡</span>
@@ -130,7 +147,7 @@ export default function Page() {
                 </p>
               </div>
 
-              {/* Feature 6 */}
+              {/* Final CTA Card */}
               <div className="p-8 bg-indigo-600 rounded-3xl shadow-xl shadow-indigo-100 flex flex-col justify-center text-center group">
                 <h3 className="text-2xl font-bold text-white mb-4 italic">
                   Ready to learn?
@@ -146,6 +163,8 @@ export default function Page() {
           </div>
         </section>
       </main>
+
+      {/* Primary Footer */}
       <footer className="bg-gray-50 border-t border-gray-100 py-16">
         <div className="max-w-7xl mx-auto px-4 text-center">
           <div className="text-2xl font-bold text-indigo-600 mb-4">

@@ -1,3 +1,9 @@
+/**
+ * @file signup/page.tsx
+ * @description User registration page. 
+ * Currently defaults all new signups to the 'student' role.
+ */
+
 "use client";
 
 import Link from "next/link";
@@ -6,7 +12,12 @@ import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import { api } from "../../lib/api";
 
+/**
+ * SignupPage Component
+ * Handles the creation of new student accounts.
+ */
 export default function SignupPage() {
+  // Local state for user registration details
   const [formData, setFormData] = useState({
     username: "",
     email: "",
@@ -16,21 +27,27 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  /**
+   * Processes the signup request.
+   * @param {React.FormEvent} e - Form submission event.
+   */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
+      // Send registration data to API
       await api.post("/auth/signup", {
         email: formData.email,
         password: formData.password,
         name: formData.username,
-        role: "student", // Automatically assign student role
+        role: "student", // Business logic: Default role for public signups
       });
 
       alert("Account created successfully! Please log in.");
-      router.push("/login");
+      // Redirect to dashboard (assuming the API auto-logs in or sets session)
+      router.push("/dashboard");
     } catch (err: unknown) {
       setError((err as Error).message || "Signup failed");
     } finally {
@@ -52,6 +69,7 @@ export default function SignupPage() {
             </p>
           </div>
 
+          {/* Validation Feedback Display */}
           {error && (
             <div className="bg-red-50 text-red-600 p-4 rounded-xl text-sm font-medium border border-red-100">
               {error}
@@ -60,6 +78,7 @@ export default function SignupPage() {
 
           <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
             <div className="rounded-md space-y-4">
+              {/* Username Field */}
               <div>
                 <label
                   htmlFor="username"
@@ -80,6 +99,7 @@ export default function SignupPage() {
                   }
                 />
               </div>
+              {/* Email Address Field */}
               <div>
                 <label
                   htmlFor="email-address"
@@ -101,6 +121,7 @@ export default function SignupPage() {
                   }
                 />
               </div>
+              {/* Password Field */}
               <div>
                 <label
                   htmlFor="password"

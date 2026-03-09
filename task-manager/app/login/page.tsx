@@ -1,3 +1,9 @@
+/**
+ * @file login/page.tsx
+ * @description Standard login page for Students and Teachers.
+ * Handles authentication and role-based redirection (preventing Admins from using this portal).
+ */
+
 "use client";
 
 import Link from "next/link";
@@ -6,7 +12,12 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import { api } from "@/lib/api";
 
+/**
+ * LoginPage Component
+ * Provides a form for users to authenticate via email and password.
+ */
 export default function LoginPage() {
+  // State for form inputs and UI feedback
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -15,24 +26,32 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  /**
+   * Handles the login form submission.
+   * @param {React.FormEvent} e - The form submission event.
+   */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
+      // API call to authenticate user
       const data = await api.post("/auth/login", {
         email: formData.email,
         password: formData.password,
       });
 
+      // Security Check: Prevent Admins from using the standard portal
       if (data.user.role === "admin") {
         setError("Please use the Admin Login portal.");
         return;
       }
 
+      // Redirect to dashboard on success
       router.push("/dashboard");
     } catch (err: any) {
+      // Display API or network errors
       setError(err.message || "Login failed");
     } finally {
       setLoading(false);
@@ -53,6 +72,7 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {/* Error Message Display */}
           {error && (
             <div className="bg-red-50 text-red-600 p-4 rounded-xl text-sm font-medium border border-red-100">
               {error}
@@ -61,6 +81,7 @@ export default function LoginPage() {
 
           <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
             <div className="rounded-md space-y-4">
+              {/* Email Input */}
               <div>
                 <label htmlFor="email-address" className="block text-sm font-medium text-gray-700 mb-1">
                   Email address
@@ -76,6 +97,7 @@ export default function LoginPage() {
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 />
               </div>
+              {/* Password Input */}
               <div>
                 <label htmlFor="password" title="password" className="block text-sm font-medium text-gray-700 mb-1">
                   Password

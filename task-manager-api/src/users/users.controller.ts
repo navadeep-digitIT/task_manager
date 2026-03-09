@@ -1,3 +1,9 @@
+/**
+ * @file users/users.controller.ts
+ * @description API endpoints for user management and teacher-student relationships.
+ * Enforces role-based access control for administrative tasks.
+ */
+
 import {
   Controller,
   Get,
@@ -23,6 +29,9 @@ import type { Request } from 'express';
 export class UsersController {
   constructor(private usersService: UsersService) {}
 
+  /**
+   * Retrieves a paginated list of users (Admin only).
+   */
   @Get()
   @Roles(UserRole.admin)
   async findAll(
@@ -36,11 +45,17 @@ export class UsersController {
     return this.usersService.findAll(p, l, search, role);
   }
 
+  /**
+   * Allows students to search for teachers by name.
+   */
   @Get('teachers/search')
   async searchTeachers(@Query('search') search: string = '') {
     return { data: await this.usersService.searchTeachers(search) };
   }
 
+  /**
+   * Establishes a link between a student and a teacher.
+   */
   @Post('follow/:id')
   async followTeacher(
     @Req() req: Request,
@@ -50,24 +65,27 @@ export class UsersController {
     return this.usersService.followTeacher(user.sub, teacherId);
   }
 
+  /**
+   * Lists all teachers followed by the current student.
+   */
   @Get('my-teachers')
   async getMyTeachers(@Req() req: Request) {
     const user = req.user as any;
     return { data: await this.usersService.getMyTeachers(user.sub) };
   }
 
+  /**
+   * Lists all students currently linked to the requesting teacher.
+   */
   @Get('my-students')
   async getMyStudents(@Req() req: Request) {
     const user = req.user as any;
     return { data: await this.usersService.getMyStudents(user.sub) };
   }
 
-  @Get(':id')
-  @Roles(UserRole.admin)
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.usersService.findOne(id);
-  }
-
+  /**
+   * Administrative endpoint to create any user type.
+   */
   @Post()
   @Roles(UserRole.admin)
   async create(@Body() data: any) {
@@ -79,12 +97,9 @@ export class UsersController {
     });
   }
 
-  @Put(':id')
-  @Roles(UserRole.admin)
-  async update(@Param('id', ParseIntPipe) id: number, @Body() data: any) {
-    return this.usersService.update(id, data);
-  }
-
+  /**
+   * Administrative endpoint to delete a user.
+   */
   @Delete(':id')
   @Roles(UserRole.admin)
   async delete(@Param('id', ParseIntPipe) id: number) {

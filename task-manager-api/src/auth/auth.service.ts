@@ -1,3 +1,8 @@
+/**
+ * @file auth/auth.service.ts
+ * @description Logic for user authentication, token generation, and password hashing.
+ */
+
 import {
   Injectable,
   UnauthorizedException,
@@ -18,6 +23,9 @@ export class AuthService {
     private configService: ConfigService,
   ) {}
 
+  /**
+   * Hashes password and creates a new user in the database.
+   */
   async signup(email: string, pass: string, name: string, role: UserRole) {
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
@@ -29,7 +37,7 @@ export class AuthService {
 
     const salt = await bcrypt.genSalt();
     const password_hash = await bcrypt.hash(pass, salt);
-    // role = 'teacher';
+
     const newUser = await this.prisma.user.create({
       data: {
         email,
@@ -49,6 +57,9 @@ export class AuthService {
     return tokens;
   }
 
+  /**
+   * Validates user credentials and generates a session.
+   */
   async login(email: string, pass: string) {
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -66,11 +77,7 @@ export class AuthService {
 
     const tokens = await this.getTokens(user.id, user.email, user.role);
 
-    if (user.refresh_token) {
-      throw new ForbiddenException(
-        'User is already logged in on another device. Please logout from the other device first.',
-      );
-    }
+    // Overwrite any existing refresh token to allow new session
     await this.updateRefreshToken(user.id, tokens.refresh_token);
 
     return {
@@ -84,6 +91,9 @@ export class AuthService {
     };
   }
 
+  /**
+   * Invalidates the user's refresh token in the database.
+   */
   async logout(userId: number) {
     await this.prisma.user.updateMany({
       where: {
@@ -98,6 +108,9 @@ export class AuthService {
     });
   }
 
+  /**
+   * Validates refresh token and issues a new token pair.
+   */
   async refreshTokens(userId: number, refreshToken: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -120,6 +133,9 @@ export class AuthService {
     return tokens;
   }
 
+  /**
+   * Stores hashed version of refresh token for security.
+   */
   async updateRefreshToken(userId: number, refreshToken: string) {
     const salt = await bcrypt.genSalt();
     const hash = await bcrypt.hash(refreshToken, salt);
@@ -131,6 +147,9 @@ export class AuthService {
     });
   }
 
+  /**
+   * Generates both Access and Refresh JWTs.
+   */
   async getTokens(userId: number, email: string, role: UserRole) {
     const [at, rt] = await Promise.all([
       this.jwtService.signAsync(

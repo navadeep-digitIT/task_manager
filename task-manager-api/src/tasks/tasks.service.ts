@@ -1,3 +1,8 @@
+/**
+ * @file tasks/tasks.service.ts
+ * @description Logic for task lifecycle, assignments, and ownership enforcement.
+ */
+
 import { Injectable, NotFoundException, Logger, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
@@ -8,6 +13,9 @@ export class TasksService {
 
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * System-wide task search with pagination.
+   */
   async findAll(page: number = 1, limit: number = 10, search: string = '') {
     const skip = (page - 1) * limit;
     const where: any = {
@@ -37,14 +45,17 @@ export class TasksService {
     };
   }
 
+  /**
+   * Retrieves a filtered list of tasks based on user role and context.
+   */
   async findMyTasks(userId: number, role: UserRole, limit: number = 10) {
     if (role === UserRole.student) {
       return {
         data: await this.prisma.task.findMany({
           where: {
             OR: [
-              { creator_id: userId },
-              { assignments: { some: { student_id: userId } } },
+              { creator_id: userId }, // Personal tasks
+              { assignments: { some: { student_id: userId } } }, // Assigned by teacher
             ],
           },
           take: limit,
@@ -54,6 +65,7 @@ export class TasksService {
       };
     }
 
+    // Teachers only see tasks they created
     return {
       data: await this.prisma.task.findMany({
         where: { creator_id: userId },
@@ -66,18 +78,9 @@ export class TasksService {
     };
   }
 
-  async findOne(id: number) {
-    const task = await this.prisma.task.findUnique({
-      where: { id },
-      include: {
-        creator: true,
-        assignments: { include: { student: true } },
-      },
-    });
-    if (!task) throw new NotFoundException('Task not found');
-    return task;
-  }
-
+  /**
+   * Persists a new task and establishes assignments if provided.
+   */
   async create(userId: number, data: any) {
     const { student_ids, ...taskData } = data;
     const task = await this.prisma.task.create({
@@ -95,16 +98,21 @@ export class TasksService {
     return task;
   }
 
+  /**
+   * Updates task data and regenerates assignments (Teachers/Admins).
+   * Verifies ownership before execution.
+   */
   async update(id: number, userId: number, role: UserRole, data: any) {
     const task = await this.prisma.task.findUnique({ where: { id } });
     if (!task) throw new NotFoundException('Task not found');
+    
+    // Ownership Check: Only Admin or Creator can modify
     if (role !== UserRole.admin && task.creator_id !== userId) {
       throw new ForbiddenException('Only the creator can edit this task');
     }
 
     const { student_ids, ...updateData } = data;
     
-    // Update basic task info
     await this.prisma.task.update({
       where: { id },
       data: {
@@ -113,7 +121,7 @@ export class TasksService {
       },
     });
 
-    // Update assignments if student_ids provided (for Teachers/Admins)
+    // Assignments Sync: Drop and recreate linked student records
     if (student_ids !== undefined) {
       await this.prisma.taskAssignment.deleteMany({ where: { task_id: id } });
       if (student_ids.length > 0) {
@@ -129,9 +137,13 @@ export class TasksService {
     return { success: true };
   }
 
+  /**
+   * Deletes a task. Verifies ownership before execution.
+   */
   async delete(id: number, userId: number, role: UserRole) {
     const task = await this.prisma.task.findUnique({ where: { id } });
     if (!task) throw new NotFoundException('Task not found');
+    
     if (role !== UserRole.admin && task.creator_id !== userId) {
       throw new ForbiddenException('Only the creator can delete this task');
     }

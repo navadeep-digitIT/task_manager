@@ -1,3 +1,9 @@
+/**
+ * @file components/dashboard/StudentDashboard.tsx
+ * @description Dashboard interface for students. 
+ * Allows students to track assignments from teachers and manage personal tasks.
+ */
+
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -18,26 +24,34 @@ interface Task {
   creator: { name: string; role: string };
 }
 
+/**
+ * StudentDashboard Component
+ * Features task tracking, personal task CRUD, and teacher search/follow functionality.
+ */
 export default function StudentDashboard() {
+  // Data State
   const [tasks, setTasks] = useState<Task[]>([]);
   const [teachers, setTeachers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Search Teachers
+  // Teacher Interaction State
   const [teacherSearch, setTeacherSearch] = useState("");
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const [searching, setSearching] = useState(false);
 
-  // Modal State
+  // Task Modal (Creation/Editing) State
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskForm, setTaskForm] = useState({
     task_name: "",
     description: "",
     deadline: "",
-    is_personal: true,
+    is_personal: true, // Internal rule: Students can only create personal tasks
   });
 
+  /**
+   * Fetches active tasks and the list of followed teachers.
+   */
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -48,7 +62,7 @@ export default function StudentDashboard() {
       setTasks(tasksData.data || []);
       setTeachers(teachersData.data || []);
     } catch (err) {
-      console.error("[StudentDashboard] Error fetching data:", err);
+      console.error("[StudentDashboard] Data sync error:", err);
     } finally {
       setLoading(false);
     }
@@ -58,6 +72,9 @@ export default function StudentDashboard() {
     fetchData();
   }, [fetchData]);
 
+  /**
+   * Searches for teachers by name to follow them.
+   */
   const handleSearchTeachers = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!teacherSearch.trim()) return;
@@ -74,6 +91,9 @@ export default function StudentDashboard() {
     }
   };
 
+  /**
+   * Links a student to a teacher to receive assignments.
+   */
   const handleFollowTeacher = async (teacherId: number) => {
     try {
       await api.post(`/users/follow/${teacherId}`);
@@ -86,6 +106,9 @@ export default function StudentDashboard() {
     }
   };
 
+  /**
+   * Handles saving a new or modified personal task.
+   */
   const handleCreateOrUpdateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -108,30 +131,9 @@ export default function StudentDashboard() {
     }
   };
 
-  const handleEditTask = (task: Task) => {
-    if (!task.is_personal) return;
-    setEditingTask(task);
-    setTaskForm({
-      task_name: task.task_name,
-      description: task.description || "",
-      deadline: task.deadline
-        ? new Date(task.deadline).toISOString().slice(0, 16)
-        : "",
-      is_personal: true,
-    });
-    setShowTaskModal(true);
-  };
-
-  const handleDeleteTask = async (id: number) => {
-    if (!confirm("Delete this personal task?")) return;
-    try {
-      await api.delete(`/tasks/${id}`);
-      fetchData();
-    } catch (err) {
-      alert("Failed to delete task");
-    }
-  };
-
+  /**
+   * Logic to calculate relative time/status for task deadlines.
+   */
   const getRemainingDays = (deadline: string) => {
     if (!deadline) return "No deadline";
     const diff = new Date(deadline).getTime() - new Date().getTime();
@@ -157,6 +159,7 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
+      {/* Visual Banner */}
       <div className="bg-indigo-600 p-16 rounded-[50px] shadow-2xl shadow-indigo-200 text-center relative overflow-hidden group">
         <div className="relative z-10">
           <h2 className="text-5xl font-black text-white mb-4 tracking-tighter">
@@ -167,10 +170,10 @@ export default function StudentDashboard() {
           </p>
         </div>
         <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full -mr-48 -mt-48 blur-3xl transition-transform group-hover:scale-110 duration-1000"></div>
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-indigo-400/20 rounded-full -ml-32 -mb-32 blur-3xl"></div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        {/* Main Task Feed */}
         <div className="md:col-span-2 space-y-8">
           <div className="bg-white p-10 rounded-[40px] border border-gray-200 shadow-sm hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-8">
@@ -230,17 +233,38 @@ export default function StudentDashboard() {
                       </p>
                       <div className="pt-1">{getRemainingDays(t.deadline)}</div>
                     </div>
+                    {/* Management Actions for personal tasks */}
                     <div className="flex items-center gap-2">
                       {t.is_personal ? (
                         <>
                           <button
-                            onClick={() => handleEditTask(t)}
+                            onClick={() => {
+                              setEditingTask(t);
+                              setTaskForm({
+                                task_name: t.task_name,
+                                description: t.description || "",
+                                deadline: t.deadline
+                                  ? new Date(t.deadline).toISOString().slice(0, 16)
+                                  : "",
+                                is_personal: true,
+                              });
+                              setShowTaskModal(true);
+                            }}
                             className="p-2 bg-white border border-gray-200 rounded-xl font-black text-xs text-gray-900 hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
                           >
                             Edit
                           </button>
                           <button
-                            onClick={() => handleDeleteTask(t.id)}
+                            onClick={async () => {
+                              if (confirm("Delete this personal task?")) {
+                                try {
+                                  await api.delete(`/tasks/${t.id}`);
+                                  fetchData();
+                                } catch (err) {
+                                  alert("Failed to delete task");
+                                }
+                              }
+                            }}
                             className="p-2 bg-white border border-red-50 rounded-xl font-black text-xs text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm"
                           >
                             Delete
@@ -259,6 +283,7 @@ export default function StudentDashboard() {
           </div>
         </div>
 
+        {/* Sidebar: Teacher Discovery & System Summary */}
         <div className="space-y-8">
           <div className="bg-white p-8 rounded-[40px] border border-gray-200 shadow-sm hover:shadow-md transition-all">
             <h3 className="text-xl font-black text-gray-900 tracking-tight mb-6">
@@ -280,6 +305,7 @@ export default function StudentDashboard() {
               </button>
             </form>
 
+            {/* Teacher Search Results */}
             {searching && (
               <p className="text-xs text-gray-400 font-bold text-center mb-4">
                 Searching...
@@ -360,19 +386,11 @@ export default function StudentDashboard() {
                 </div>
               </div>
             </div>
-            <div className="text-center pt-8">
-              <p className="text-gray-900 font-black text-lg mb-1">
-                Academic Status
-              </p>
-              <p className="text-gray-400 font-bold text-xs uppercase tracking-widest">
-                Session 2026 Active
-              </p>
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Task Modal */}
+      {/* Task Creation Modal */}
       {showTaskModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-[40px] w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">

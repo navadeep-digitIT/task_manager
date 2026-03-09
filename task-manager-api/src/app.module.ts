@@ -1,3 +1,9 @@
+/**
+ * @file app.module.ts
+ * @description Root application module.
+ * Orchestrates the integration of core modules like Auth, Users, Tasks, and Database (Prisma).
+ */
+
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -9,6 +15,7 @@ import { TasksModule } from './tasks/tasks.module';
 
 @Module({
   imports: [
+    // Global configuration module for environment variables
     ConfigModule.forRoot({
       isGlobal: true,
     }),

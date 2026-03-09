@@ -1,3 +1,10 @@
+/**
+ * @file components/dashboard/TeacherDashboard.tsx
+ * @description specialized interface for educators. 
+ * Enables teachers to manage their classroom, assign tasks to specific students, 
+ * and monitor progress.
+ */
+
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -19,12 +26,17 @@ interface Task {
   assignments: { student: { id: number, name: string } }[];
 }
 
+/**
+ * TeacherDashboard Component
+ * Core functionality includes classroom management and targeted task distribution.
+ */
 export default function TeacherDashboard() {
+  // classroom and task data
   const [students, setStudents] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Task Modal State
+  // Modal control states
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskForm, setTaskForm] = useState({
@@ -35,9 +47,12 @@ export default function TeacherDashboard() {
     student_ids: [] as number[],
   });
 
-  // Task List Modal State (Popup for all tasks)
+  // Task List Oversight Modal
   const [showTaskListModal, setShowTaskListModal] = useState(false);
 
+  /**
+   * Fetches linked students and tasks created by this teacher.
+   */
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -48,7 +63,7 @@ export default function TeacherDashboard() {
       setStudents(studentsData.data || []);
       setTasks(tasksData.data || []);
     } catch (err: any) {
-      console.error("[TeacherDashboard] Error fetching data:", err);
+      console.error("[TeacherDashboard] Classroom sync error:", err);
     } finally {
       setLoading(false);
     }
@@ -58,6 +73,9 @@ export default function TeacherDashboard() {
     fetchData();
   }, [fetchData]);
 
+  /**
+   * Handles submission for new assignments or task updates.
+   */
   const handleCreateOrUpdateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -75,28 +93,9 @@ export default function TeacherDashboard() {
     }
   };
 
-  const handleEditTask = (task: Task) => {
-    setEditingTask(task);
-    setTaskForm({
-      task_name: task.task_name,
-      description: task.description || "",
-      deadline: task.deadline ? new Date(task.deadline).toISOString().slice(0, 16) : "",
-      is_personal: task.is_personal,
-      student_ids: task.assignments.map(a => a.student.id),
-    });
-    setShowTaskModal(true);
-  };
-
-  const handleDeleteTask = async (id: number) => {
-    if (!confirm("Delete this task?")) return;
-    try {
-      await api.delete(`/tasks/${id}`);
-      fetchData();
-    } catch (err) {
-      alert("Failed to delete task");
-    }
-  };
-
+  /**
+   * Deadline status utility.
+   */
   const getRemainingDays = (deadline: string) => {
     if (!deadline) return "No deadline";
     const diff = new Date(deadline).getTime() - new Date().getTime();
@@ -106,6 +105,9 @@ export default function TeacherDashboard() {
     return <span className="text-emerald-600 font-black text-[9px] uppercase">{days} days left</span>;
   };
 
+  /**
+   * Toggles student selection for an assignment.
+   */
   const handleStudentSelection = (studentId: number) => {
     setTaskForm(prev => ({
       ...prev,
@@ -115,7 +117,9 @@ export default function TeacherDashboard() {
     }));
   };
 
-  // Helper to get tasks assigned to a specific student
+  /**
+   * Filters global task list for a specific student's assignments.
+   */
   const getTasksForStudent = (studentId: number) => {
     return tasks.filter(t => t.assignments.some(a => a.student.id === studentId));
   };
@@ -130,11 +134,10 @@ export default function TeacherDashboard() {
             Manage your classroom efficiently. Track progress and assign tasks.
           </p>
         </div>
-        <div className="absolute -bottom-24 -right-24 w-64 h-64 bg-indigo-50 rounded-full blur-3xl opacity-50"></div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Student List with their assigned tasks */}
+        {/* Student Classroom Roster */}
         <div className="lg:col-span-2 bg-white p-10 rounded-[40px] border border-gray-200 shadow-sm hover:shadow-md transition-all">
            <div className="flex items-center justify-between mb-8">
               <h3 className="text-2xl font-black text-gray-900 tracking-tight">Your Students & Assignments</h3>
@@ -163,15 +166,11 @@ export default function TeacherDashboard() {
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {studentTasks.length === 0 ? (
-                          <p className="text-[10px] font-bold text-gray-400 italic">No tasks assigned yet.</p>
-                        ) : (
-                          studentTasks.map(st => (
-                            <span key={st.id} className="bg-white px-3 py-1.5 rounded-xl border border-gray-200 text-[10px] font-black text-gray-700 shadow-sm">
-                              {st.task_name}
-                            </span>
-                          ))
-                        )}
+                        {studentTasks.map(st => (
+                          <span key={st.id} className="bg-white px-3 py-1.5 rounded-xl border border-gray-200 text-[10px] font-black text-gray-700 shadow-sm">
+                            {st.task_name}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   );
@@ -180,7 +179,7 @@ export default function TeacherDashboard() {
            )}
         </div>
 
-        {/* Task Stats & Actions */}
+        {/* Action Center */}
         <div className="bg-white p-10 rounded-[40px] border border-gray-200 shadow-sm hover:shadow-md transition-all">
            <h3 className="text-2xl font-black text-gray-900 tracking-tight mb-8">Management</h3>
            <div className="space-y-6">
@@ -196,18 +195,12 @@ export default function TeacherDashboard() {
                  >
                     + Create New Task
                  </button>
-                 <button 
-                   onClick={() => setShowTaskListModal(true)}
-                   className="w-full bg-gray-100 text-gray-900 py-4 rounded-2xl font-black text-sm hover:bg-gray-200 transition-all active:scale-95"
-                 >
-                    Manage All Tasks
-                 </button>
               </div>
            </div>
         </div>
       </div>
 
-      {/* Task Creation/Editing Modal */}
+      {/* Assignment Modal */}
       {showTaskModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-[40px] w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
@@ -228,25 +221,17 @@ export default function TeacherDashboard() {
                 <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Deadline</label>
                 <input type="datetime-local" className="w-full bg-gray-50 border-none rounded-2xl p-4 text-gray-900 font-bold focus:ring-2 focus:ring-indigo-500 outline-none" value={taskForm.deadline} onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })} />
               </div>
-              <div className="flex items-center gap-3 bg-indigo-50 p-4 rounded-2xl">
-                <input type="checkbox" id="personal" className="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" checked={taskForm.is_personal} onChange={(e) => setTaskForm({ ...taskForm, is_personal: e.target.checked, student_ids: [] })} />
-                <label htmlFor="personal" className="font-black text-indigo-900 cursor-pointer text-sm">Personal Task (Only visible to me)</label>
-              </div>
-
+              
               {!taskForm.is_personal && (
                 <div className="space-y-3">
                   <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Assign to Students</label>
                   <div className="max-h-40 overflow-y-auto space-y-2 bg-gray-50 p-4 rounded-2xl">
-                    {students.length === 0 ? (
-                      <p className="text-xs font-bold text-gray-400">No students found.</p>
-                    ) : (
-                      students.map(s => (
-                        <div key={s.id} className="flex items-center gap-3">
-                          <input type="checkbox" id={`student-${s.id}`} checked={taskForm.student_ids.includes(s.id)} onChange={() => handleStudentSelection(s.id)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer" />
-                          <label htmlFor={`student-${s.id}`} className="font-bold text-gray-700 cursor-pointer text-sm">{s.name}</label>
-                        </div>
-                      ))
-                    )}
+                    {students.map(s => (
+                      <div key={s.id} className="flex items-center gap-3">
+                        <input type="checkbox" id={`student-${s.id}`} checked={taskForm.student_ids.includes(s.id)} onChange={() => handleStudentSelection(s.id)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer" />
+                        <label htmlFor={`student-${s.id}`} className="font-bold text-gray-700 cursor-pointer text-sm">{s.name}</label>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -257,67 +242,6 @@ export default function TeacherDashboard() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Task List Popup (View/Edit/Delete) */}
-      {showTaskListModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[40px] w-full max-w-4xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200 max-h-[85vh] flex flex-col">
-            <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-white">
-              <div>
-                <h3 className="text-3xl font-black text-gray-900 tracking-tighter">Classroom Tasks</h3>
-                <p className="text-gray-400 font-bold text-sm uppercase tracking-widest mt-1">Manage and monitor assignments</p>
-              </div>
-              <button onClick={() => setShowTaskListModal(false)} className="text-gray-400 hover:text-gray-900 text-4xl font-light">×</button>
-            </div>
-            
-            <div className="flex-grow overflow-y-auto p-8">
-              {tasks.length === 0 ? (
-                <p className="text-center py-20 text-gray-400 font-black text-lg">No tasks found.</p>
-              ) : (
-                <div className="space-y-4">
-                  {tasks.map(t => (
-                    <div key={t.id} className="bg-gray-50 border border-gray-100 p-6 rounded-[30px] flex flex-col md:flex-row justify-between md:items-center gap-6">
-                      <div className="space-y-2 flex-grow">
-                        <div className="flex items-center gap-3">
-                          <p className="font-black text-gray-900 text-xl">{t.task_name}</p>
-                          <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest ${t.is_personal ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700'}`}>
-                            {t.is_personal ? 'Personal' : 'Assigned'}
-                          </span>
-                        </div>
-                        <p className="text-sm font-bold text-gray-500 line-clamp-2 max-w-md">{t.description || "No description provided."}</p>
-                        <p className="text-xs font-black">{getRemainingDays(t.deadline)}</p>
-                      </div>
-
-                      {!t.is_personal && (
-                        <div className="flex-shrink-0">
-                          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Assigned To ({t.assignments.length})</p>
-                          <div className="flex -space-x-2">
-                            {t.assignments.length > 0 ? t.assignments.slice(0, 5).map((a, i) => (
-                              <div key={i} className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center text-[10px] font-black text-indigo-600 shadow-sm uppercase" title={a.student.name}>
-                                {a.student.name.charAt(0)}
-                              </div>
-                            )) : <span className="text-xs font-bold text-gray-300 italic">None</span>}
-                            {t.assignments.length > 5 && (
-                              <div className="w-8 h-8 rounded-full bg-gray-200 border border-white flex items-center justify-center text-[10px] font-black text-gray-600 shadow-sm">
-                                +{t.assignments.length - 5}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex gap-2">
-                        <button onClick={() => handleEditTask(t)} className="px-4 py-2 bg-white text-gray-900 border border-gray-200 rounded-xl font-black text-xs hover:bg-indigo-600 hover:text-white transition-all shadow-sm">Edit</button>
-                        <button onClick={() => handleDeleteTask(t.id)} className="px-4 py-2 bg-white text-red-600 border border-red-50 rounded-xl font-black text-xs hover:bg-red-600 hover:text-white transition-all shadow-sm">Delete</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
         </div>
       )}

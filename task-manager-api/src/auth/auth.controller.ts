@@ -1,3 +1,9 @@
+/**
+ * @file auth/auth.controller.ts
+ * @description Authentication controller handling signup, login, logout, and token refreshing.
+ * Manages secure cookie delivery to the client.
+ */
+
 import {
   Body,
   Controller,
@@ -21,6 +27,11 @@ export class AuthController {
 
   constructor(private authService: AuthService) {}
 
+  /**
+   * Registers a new user and sets initial session cookies.
+   * @param signupDto User registration data.
+   * @param res Express response object.
+   */
   @Post('signup')
   @HttpCode(HttpStatus.CREATED)
   async signup(
@@ -43,6 +54,11 @@ export class AuthController {
     return { success: true };
   }
 
+  /**
+   * Authenticates a user and establishes a secure session.
+   * @param loginDto Credentials.
+   * @param res Express response object.
+   */
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(
@@ -66,6 +82,11 @@ export class AuthController {
     }
   }
 
+  /**
+   * Terminates user session and clears cookies.
+   * @param req Authenticated request.
+   * @param res Express response object.
+   */
   @UseGuards(AtGuard)
   @Post('logout')
   @HttpCode(HttpStatus.OK)
@@ -79,6 +100,11 @@ export class AuthController {
     return { success: true };
   }
 
+  /**
+   * Issues new access/refresh tokens using a valid refresh token.
+   * @param req Request containing refresh token.
+   * @param res Express response object.
+   */
   @UseGuards(RtGuard)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
@@ -95,6 +121,9 @@ export class AuthController {
     return { success: true };
   }
 
+  /**
+   * Internal helper to standardize cookie security parameters.
+   */
   private setCookies(res: Response, at: string, rt: string, user: any) {
     const isProd = process.env.NODE_ENV === 'production';
     this.logger.log(
@@ -102,25 +131,25 @@ export class AuthController {
     );
 
     const cookieOptions = {
-      httpOnly: true,
-      secure: isProd,
+      httpOnly: true, // Protects against XSS
+      secure: isProd, // Required for HTTPS
       sameSite: 'lax' as const,
       path: '/',
     };
 
     res.cookie('access_token', at, {
       ...cookieOptions,
-      maxAge: 15 * 60 * 1000,
+      maxAge: 15 * 60 * 1000, // 15 Minutes
     });
 
     res.cookie('refresh_token', rt, {
       ...cookieOptions,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 Days
     });
 
     res.cookie('user', JSON.stringify(user), {
       ...cookieOptions,
-      httpOnly: false,
+      httpOnly: false, // Frontend needs to read this for UI state
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }

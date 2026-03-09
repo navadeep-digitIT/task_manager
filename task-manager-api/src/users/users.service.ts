@@ -1,4 +1,9 @@
-import { Injectable, ConflictException, NotFoundException, Logger, ForbiddenException } from '@nestjs/common';
+/**
+ * @file users/users.service.ts
+ * @description Logic for managing users, security hashing, and student-teacher links.
+ */
+
+import { Injectable, ConflictException, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -9,6 +14,9 @@ export class UsersService {
 
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * Fetches users with search and role filtering support.
+   */
   async findAll(page: number = 1, limit: number = 10, search: string = '', role?: UserRole) {
     try {
       const skip = (page - 1) * limit;
@@ -19,9 +27,7 @@ export class UsersService {
         ],
       };
 
-      if (role) {
-        where.role = role;
-      }
+      if (role) where.role = role;
 
       const [users, total] = await Promise.all([
         this.prisma.user.findMany({
@@ -29,24 +35,14 @@ export class UsersService {
           skip,
           take: limit,
           orderBy: { created_at: 'desc' },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            created_at: true,
-          },
+          select: { id: true, name: true, email: true, role: true, created_at: true },
         }),
         this.prisma.user.count({ where }),
       ]);
 
       return {
         data: users,
-        meta: {
-          total,
-          page,
-          lastPage: Math.ceil(total / limit),
-        },
+        meta: { total, page, lastPage: Math.ceil(total / limit) },
       };
     } catch (error) {
       this.logger.error(`Error finding users: ${error.message}`);
@@ -54,24 +50,9 @@ export class UsersService {
     }
   }
 
-  async findOne(id: number) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        created_at: true,
-      },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    return user;
-  }
-
+  /**
+   * Creates a new user with a hashed password.
+   */
   async create(data: { name: string; email: string; password_hash: string; role: UserRole }) {
     const existingUser = await this.prisma.user.findUnique({
       where: { email: data.email },
@@ -85,46 +66,22 @@ export class UsersService {
     const password_hash = await bcrypt.hash(data.password_hash, salt);
 
     return this.prisma.user.create({
-      data: {
-        ...data,
-        password_hash,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-      },
+      data: { ...data, password_hash },
+      select: { id: true, name: true, email: true, role: true },
     });
   }
 
-  async update(id: number, data: any) {
-    const updateData = { ...data };
-    if (data.password) {
-      const salt = await bcrypt.genSalt();
-      updateData.password_hash = await bcrypt.hash(data.password, salt);
-      delete updateData.password;
-    }
-
-    return this.prisma.user.update({
-      where: { id },
-      data: updateData,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-      },
-    });
-  }
-
+  /**
+   * Deletes a user record.
+   */
   async delete(id: number) {
     await this.prisma.user.delete({ where: { id } });
     return { success: true };
   }
 
-  // --- Features ---
-
+  /**
+   * Search for teachers (filtered by role).
+   */
   async searchTeachers(search: string) {
     return this.prisma.user.findMany({
       where: {
@@ -136,6 +93,9 @@ export class UsersService {
     });
   }
 
+  /**
+   * Establishes a classroom link.
+   */
   async followTeacher(studentId: number, teacherId: number) {
     const teacher = await this.prisma.user.findUnique({ where: { id: teacherId } });
     if (!teacher || teacher.role !== UserRole.teacher) {

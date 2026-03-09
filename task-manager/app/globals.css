@@ -1,5 +1,15 @@
+/**
+ * @file globals.css
+ * @description Global stylesheet for the application.
+ * Integrates Tailwind CSS v4 and defines the core design tokens (colors, fonts).
+ */
+
 @import "tailwindcss";
 
+/* 
+  Design System Tokens
+  Defining semantic colors for light and dark modes.
+*/
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -19,6 +29,10 @@
   }
 }
 
+/* 
+  Base Element Overrides 
+  Setting default font properties for the document body.
+*/
 body {
   background: var(--background);
   color: var(--foreground);

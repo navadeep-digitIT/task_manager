@@ -1,10 +1,19 @@
+/**
+ * @file components/dashboard/AdminDashboard.tsx
+ * @description Administrative interface for system-wide user and task management.
+ * Includes data debouncing for search and paginated tables for performance.
+ */
+
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
 import { api } from "@/lib/api";
 
-// --- Custom Hook: useDebounce ---
-// This hook delays the update of a value until the user stops typing for 'delay' ms.
+/**
+ * Custom Hook: useDebounce
+ * Delays the update of a value until the user stops typing for a specific duration.
+ * Prevents excessive API calls during search.
+ */
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
 
@@ -37,29 +46,34 @@ interface Task {
   assignments: { student: { name: string } }[];
 }
 
+/**
+ * AdminDashboard Component
+ * Provides views for global metrics, user auditing, and task oversight.
+ */
 export default function AdminDashboard() {
+  // Navigation State
   const [view, setView] = useState<"overview" | "users" | "tasks">("overview");
   const [stats, setStats] = useState({ users: 0, tasks: 0 });
   const [loading, setLoading] = useState(false);
 
-  // User Management State
+  // User Management State (Pagination & Search)
   const [users, setUsers] = useState<User[]>([]);
   const [userPage, setUserPage] = useState(1);
   const [userTotalPages, setUserTotalPages] = useState(1);
   const [userSearch, setUserSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
 
-  // Task Management State
+  // Task Management State (Pagination & Search)
   const [tasks, setTasks] = useState<Task[]>([]);
   const [taskPage, setTaskPage] = useState(1);
   const [taskTotalPages, setTaskTotalPages] = useState(1);
   const [taskSearch, setTaskSearch] = useState("");
 
-  // Debounced Search Terms
+  // Debounced terms to limit API pressure
   const debouncedUserSearch = useDebounce(userSearch, 500);
   const debouncedTaskSearch = useDebounce(taskSearch, 500);
 
-  // Modal State
+  // User Creation/Editing State
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [userFormData, setUserFormData] = useState({
@@ -69,6 +83,9 @@ export default function AdminDashboard() {
     role: "teacher" as "admin" | "teacher" | "student",
   });
 
+  /**
+   * Fetches high-level system metrics.
+   */
   const fetchStats = async () => {
     try {
       const [u, t] = await Promise.all([
@@ -81,13 +98,16 @@ export default function AdminDashboard() {
     }
   };
 
+  /**
+   * Fetches a paginated and filtered list of users.
+   */
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const q = new URLSearchParams({
         page: userPage.toString(),
         limit: "8",
-        search: debouncedUserSearch, // Using debounced value
+        search: debouncedUserSearch,
         ...(roleFilter && { role: roleFilter }),
       });
       const data = await api.get(`/users?${q.toString()}`);
@@ -100,13 +120,16 @@ export default function AdminDashboard() {
     }
   }, [userPage, debouncedUserSearch, roleFilter]);
 
+  /**
+   * Fetches a paginated and filtered list of all tasks in the system.
+   */
   const fetchTasks = useCallback(async () => {
     setLoading(true);
     try {
       const q = new URLSearchParams({
         page: taskPage.toString(),
         limit: "8",
-        search: debouncedTaskSearch, // Using debounced value
+        search: debouncedTaskSearch,
       });
       const data = await api.get(`/tasks?${q.toString()}`);
       setTasks(data.data);
@@ -118,12 +141,17 @@ export default function AdminDashboard() {
     }
   }, [taskPage, debouncedTaskSearch]);
 
+  // Effect to load data based on current view
   useEffect(() => {
     if (view === "overview") fetchStats();
     if (view === "users") fetchUsers();
     if (view === "tasks") fetchTasks();
   }, [view, fetchUsers, fetchTasks]);
 
+  /**
+   * Permanently deletes a user from the system.
+   * @param {number} id - User ID.
+   */
   const handleUserDelete = async (id: number) => {
     if (!confirm("Delete this user permanently?")) return;
     try {
@@ -135,6 +163,10 @@ export default function AdminDashboard() {
     }
   };
 
+  /**
+   * Admin override to delete any task.
+   * @param {number} id - Task ID.
+   */
   const handleTaskDelete = async (id: number) => {
     if (!confirm("Delete this task permanently?")) return;
     try {
@@ -146,6 +178,9 @@ export default function AdminDashboard() {
     }
   };
 
+  /**
+   * Submits user data for creation or update.
+   */
   const handleUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -164,19 +199,9 @@ export default function AdminDashboard() {
     }
   };
 
-  const openEditModal = (user: User) => {
-    setEditingUser(user);
-    setUserFormData({
-      name: user.name,
-      email: user.email,
-      password: "",
-      role: user.role,
-    });
-    setShowUserModal(true);
-  };
-
   return (
     <div className="flex flex-col md:flex-row gap-8 min-h-[600px]">
+      {/* Sidebar Navigation */}
       <aside className="w-full md:w-64 flex-shrink-0">
         <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-4 sticky top-24">
           <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-4 mb-4">
@@ -206,6 +231,7 @@ export default function AdminDashboard() {
       </aside>
 
       <div className="flex-grow space-y-8">
+        {/* Overview View: Key Metrics Cards */}
         {view === "overview" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="bg-white p-10 rounded-3xl border border-gray-200 shadow-sm">
@@ -239,6 +265,7 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {/* User Audit View: Table with search and filters */}
         {view === "users" && (
           <div className="space-y-6 animate-in fade-in duration-300">
             <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
@@ -335,7 +362,16 @@ export default function AdminDashboard() {
                         <td className="px-8 py-5 text-right">
                           <div className="flex justify-end gap-2">
                             <button
-                              onClick={() => openEditModal(u)}
+                              onClick={() => {
+                                setEditingUser(u);
+                                setUserFormData({
+                                  name: u.name,
+                                  email: u.email,
+                                  password: "",
+                                  role: u.role,
+                                });
+                                setShowUserModal(true);
+                              }}
                               className="px-3 py-1.5 bg-gray-100 text-gray-900 rounded-xl font-black text-[10px] uppercase hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
                             >
                               Edit
@@ -353,6 +389,7 @@ export default function AdminDashboard() {
                   )}
                 </tbody>
               </table>
+              {/* Pagination Controls */}
               <div className="bg-gray-50 px-8 py-4 flex items-center justify-between border-t border-gray-200">
                 <p className="text-sm font-black text-gray-500">
                   Page {userPage} of {userTotalPages}
@@ -378,6 +415,7 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {/* Global Task Oversight View */}
         {view === "tasks" && (
           <div className="space-y-6 animate-in fade-in duration-300">
             <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
@@ -480,6 +518,7 @@ export default function AdminDashboard() {
         )}
       </div>
 
+      {/* User Management Modal */}
       {showUserModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-[40px] w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
@@ -488,7 +527,10 @@ export default function AdminDashboard() {
                 {editingUser ? "Update User" : "Add Teacher"}
               </h3>
               <button
-                onClick={() => setShowUserModal(false)}
+                onClick={() => {
+                  setShowUserModal(false);
+                  setEditingUser(null);
+                }}
                 className="text-gray-400 hover:text-gray-900 text-4xl font-light"
               >
                 ×

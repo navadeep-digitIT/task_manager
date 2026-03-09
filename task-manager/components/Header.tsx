@@ -1,14 +1,27 @@
+/**
+ * @file components/Header.tsx
+ * @description Shared navigation header. 
+ * Provides dynamic links and user profile display based on current authentication state.
+ */
+
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
+/**
+ * Header Component
+ * Observes the 'user' cookie to update the UI on navigation changes.
+ */
 export default function Header() {
   const [user, setUser] = useState<any>(null);
   const pathname = usePathname();
 
   useEffect(() => {
+    /**
+     * Helper to read raw cookie values.
+     */
     const getCookie = (name: string) => {
       const value = `; ${document.cookie}`;
       const parts = value.split(`; ${name}=`);
@@ -19,6 +32,7 @@ export default function Header() {
       return null;
     };
 
+    // Parse user data from session cookie
     const userCookie = getCookie("user");
     if (userCookie) {
       try {
@@ -29,7 +43,7 @@ export default function Header() {
     } else {
       setUser(null);
     }
-  }, [pathname]);
+  }, [pathname]); // Re-run check on every internal navigation
 
   return (
     <header className="fixed top-0 left-0 w-full border-b border-gray-200 bg-white/80 backdrop-blur-md z-50">
@@ -45,6 +59,7 @@ export default function Header() {
           </div>
           <div className="flex items-center space-x-4">
             {user ? (
+              /* Authenticated View */
               <>
                 <Link
                   href="/dashboard"
@@ -52,11 +67,13 @@ export default function Header() {
                 >
                   Dashboard
                 </Link>
+                {/* User Avatar Circle */}
                 <div className="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xs uppercase shadow-sm">
                   {user.name.charAt(0)}
                 </div>
               </>
             ) : (
+              /* Public/Guest View */
               <>
                 <Link
                   href="/login"

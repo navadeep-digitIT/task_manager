@@ -1,3 +1,10 @@
+/**
+ * @file dashboard/page.tsx
+ * @description Main dashboard entry point. 
+ * Handles session validation via cookies and dynamically renders the appropriate dashboard 
+ * based on the authenticated user's role.
+ */
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -8,6 +15,9 @@ import AdminDashboard from "@/components/dashboard/AdminDashboard";
 import TeacherDashboard from "@/components/dashboard/TeacherDashboard";
 import StudentDashboard from "@/components/dashboard/StudentDashboard";
 
+/**
+ * User Interface definition for typed session data.
+ */
 interface User {
   id: number;
   name: string;
@@ -15,12 +25,21 @@ interface User {
   role: "admin" | "teacher" | "student";
 }
 
+/**
+ * DashboardPage Component
+ * Orchestrates the user experience after authentication.
+ */
 export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
   useEffect(() => {
+    /**
+     * Helper to retrieve and parse a specific cookie by name.
+     * @param {string} name - Name of the cookie.
+     * @returns {any | null} Parsed JSON content or null.
+     */
     const getCookie = (name: string) => {
       try {
         const value = `; ${document.cookie}`;
@@ -36,38 +55,46 @@ export default function DashboardPage() {
       return null;
     };
 
+    /**
+     * Resets session and redirects to login on unauthorized access.
+     */
     const handleUnauthorized = () => {
       document.cookie = "user=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
       router.push("/login");
     };
 
+    // Listen for custom 401 events from the API utility
     window.addEventListener("unauthorized", handleUnauthorized);
 
+    // Initial session validation
     const userObj = getCookie("user");
     if (userObj && userObj.role) {
       setUser(userObj);
       setLoading(false);
     } else {
-      console.log(
-        "[Dashboard] No user cookie found or invalid, redirecting...",
-      );
+      console.log("[Dashboard] No valid session cookie, redirecting to login.");
       router.push("/login");
     }
 
     return () => window.removeEventListener("unauthorized", handleUnauthorized);
   }, [router]);
 
+  /**
+   * Performs logout by notifying the backend and clearing local cookies.
+   */
   const handleLogout = async () => {
     try {
       await api.post("/auth/logout");
     } catch (err) {
       console.error("Logout error:", err);
     } finally {
+      // Ensure session is cleared even if network call fails
       document.cookie = "user=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
       router.push("/");
     }
   };
 
+  // Loading state prevents layout shift or flashing unauthorized content
   if (loading || !user) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -85,6 +112,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
+      {/* Dashboard Header: Contextual user info and logout */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
@@ -124,6 +152,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {/* Role-Based Rendering Logic */}
       <main className="flex-grow p-6 md:p-12">
         <div className="max-w-7xl mx-auto">
           {user.role === "admin" && <AdminDashboard />}
