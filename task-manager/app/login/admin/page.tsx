@@ -11,38 +11,44 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import { api } from "@/lib/api";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { loginSchema, LoginInput } from "@/lib/validation";
 
 /**
  * AdminLoginPage Component
  * Provides authentication for administrative accounts only.
  */
 export default function AdminLoginPage() {
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginInput>({
+    resolver: zodResolver(loginSchema),
+  });
+
   /**
    * Handles the admin login process.
-   * @param {React.FormEvent} e - Form event.
+   * @param {LoginInput} data - Form data.
    */
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (data: LoginInput) => {
     setError("");
     setLoading(true);
 
     try {
       // Execute login request
-      const data = await api.post("/auth/login", {
-        email: formData.email,
-        password: formData.password,
+      const response = await api.post("/auth/login", {
+        email: data.email,
+        password: data.password,
       });
 
       // Role Verification: Ensure only admins proceed
-      if (data.user.role !== "admin") {
+      if (response.user.role !== "admin") {
         setError("Access denied. Admin credentials required.");
         return;
       }
@@ -76,7 +82,7 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
             <div className="rounded-md space-y-4">
               <div>
                 <label htmlFor="email-address" className="block text-sm font-medium text-gray-700 mb-1">
@@ -84,14 +90,16 @@ export default function AdminLoginPage() {
                 </label>
                 <input
                   id="email-address"
-                  name="email"
+                  {...register("email")}
                   type="email"
-                  required
-                  className="appearance-none rounded-xl relative block w-full px-4 py-3 border border-gray-200 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                  className={`appearance-none rounded-xl relative block w-full px-4 py-3 border ${
+                    errors.email ? "border-red-500" : "border-gray-200"
+                  } placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all`}
                   placeholder="admin@example.com"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 />
+                {errors.email && (
+                  <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>
+                )}
               </div>
               <div>
                 <label htmlFor="password" title="password" className="block text-sm font-medium text-gray-700 mb-1">
@@ -99,14 +107,16 @@ export default function AdminLoginPage() {
                 </label>
                 <input
                   id="password"
-                  name="password"
+                  {...register("password")}
                   type="password"
-                  required
-                  className="appearance-none rounded-xl relative block w-full px-4 py-3 border border-gray-200 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                  className={`appearance-none rounded-xl relative block w-full px-4 py-3 border ${
+                    errors.password ? "border-red-500" : "border-gray-200"
+                  } placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all`}
                   placeholder="••••••••"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 />
+                {errors.password && (
+                  <p className="mt-1 text-xs text-red-500">{errors.password.message}</p>
+                )}
               </div>
             </div>
 

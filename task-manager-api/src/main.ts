@@ -8,7 +8,8 @@ import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 
 /**
  * Bootstraps the NestJS application.
@@ -19,9 +20,33 @@ async function bootstrap() {
 
   // Set global API versioning prefix
   app.setGlobalPrefix('api/v1');
+
+  // Use Helmet for general security headers including CSP
+  // This helps prevent XSS, clickjacking, and other code injection attacks
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"], // Restrict content loading to the application's origin
+          scriptSrc: ["'self'"], // Only allow scripts from our own domain
+          objectSrc: ["'none'"], // Prevent plugins like Flash
+          upgradeInsecureRequests: [], // Automatically upgrade HTTP to HTTPS in production
+        },
+      },
+    }),
+  );
   
   // Enable cookie parsing for secure JWT storage
   app.use(cookieParser());
+
+  // Add global validation pipe for request bodies
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // Strips away non-whitelisted properties
+      forbidNonWhitelisted: true, // Rejects requests with non-whitelisted properties
+      transform: true, // Automatically transforms types from body to DTO
+    }),
+  );
 
   // Configure dynamic CORS origins from environment
   const origins = [

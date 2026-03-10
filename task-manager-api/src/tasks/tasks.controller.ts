@@ -23,6 +23,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '@prisma/client';
 import type { Request } from 'express';
+import { CreateTaskDto } from './dto/create-task.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
 
 @UseGuards(AtGuard, RolesGuard)
 @Controller('tasks')
@@ -59,9 +61,9 @@ export class TasksController {
    * Creates a new task. Can include student assignments if created by a teacher.
    */
   @Post()
-  async create(@Req() req: Request, @Body() data: any) {
+  async create(@Req() req: Request, @Body() createTaskDto: CreateTaskDto) {
     const user = req.user as any;
-    return this.tasksService.create(user.sub, data);
+    return this.tasksService.create(user.sub, createTaskDto);
   }
 
   /**
@@ -71,10 +73,23 @@ export class TasksController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: Request,
-    @Body() data: any,
+    @Body() updateTaskDto: UpdateTaskDto,
   ) {
     const user = req.user as any;
-    return this.tasksService.update(id, user.sub, user.role, data);
+    return this.tasksService.update(id, user.sub, user.role, updateTaskDto);
+  }
+
+  /**
+   * Updates the status of a task assignment (Student only).
+   */
+  @Post('assignment/:id/status')
+  async updateStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Body('status') status: string,
+  ) {
+    const user = req.user as any;
+    return this.tasksService.updateAssignmentStatus(id, user.sub, status);
   }
 
   /**

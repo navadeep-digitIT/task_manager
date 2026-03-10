@@ -11,37 +11,41 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import { api } from "../../lib/api";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { signupSchema, SignupInput } from "../../lib/validation";
 
 /**
  * SignupPage Component
  * Handles the creation of new student accounts.
  */
 export default function SignupPage() {
-  // Local state for user registration details
-  const [formData, setFormData] = useState({
-    username: "",
-    email: "",
-    password: "",
-  });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<SignupInput>({
+    resolver: zodResolver(signupSchema),
+  });
+
   /**
    * Processes the signup request.
-   * @param {React.FormEvent} e - Form submission event.
+   * @param {SignupInput} data - Form submission data.
    */
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (data: SignupInput) => {
     setError("");
     setLoading(true);
 
     try {
       // Send registration data to API
       await api.post("/auth/signup", {
-        email: formData.email,
-        password: formData.password,
-        name: formData.username,
+        email: data.email,
+        password: data.password,
+        name: data.username,
         role: "student", // Business logic: Default role for public signups
       });
 
@@ -76,7 +80,7 @@ export default function SignupPage() {
             </div>
           )}
 
-          <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
             <div className="rounded-md space-y-4">
               {/* Username Field */}
               <div>
@@ -88,16 +92,16 @@ export default function SignupPage() {
                 </label>
                 <input
                   id="username"
-                  name="username"
+                  {...register("username")}
                   type="text"
-                  required
-                  className="appearance-none rounded-xl relative block w-full px-4 py-3 border border-gray-200 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                  className={`appearance-none rounded-xl relative block w-full px-4 py-3 border ${
+                    errors.username ? "border-red-500" : "border-gray-200"
+                  } placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all`}
                   placeholder="Enter your username"
-                  value={formData.username}
-                  onChange={(e) =>
-                    setFormData({ ...formData, username: e.target.value })
-                  }
                 />
+                {errors.username && (
+                  <p className="mt-1 text-xs text-red-500">{errors.username.message}</p>
+                )}
               </div>
               {/* Email Address Field */}
               <div>
@@ -109,17 +113,16 @@ export default function SignupPage() {
                 </label>
                 <input
                   id="email-address"
-                  name="email"
+                  {...register("email")}
                   type="email"
-                  autoComplete="email"
-                  required
-                  className="appearance-none rounded-xl relative block w-full px-4 py-3 border border-gray-200 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                  className={`appearance-none rounded-xl relative block w-full px-4 py-3 border ${
+                    errors.email ? "border-red-500" : "border-gray-200"
+                  } placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all`}
                   placeholder="name@example.com"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
                 />
+                {errors.email && (
+                  <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>
+                )}
               </div>
               {/* Password Field */}
               <div>
@@ -131,17 +134,16 @@ export default function SignupPage() {
                 </label>
                 <input
                   id="password"
-                  name="password"
+                  {...register("password")}
                   type="password"
-                  autoComplete="new-password"
-                  required
-                  className="appearance-none rounded-xl relative block w-full px-4 py-3 border border-gray-200 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                  className={`appearance-none rounded-xl relative block w-full px-4 py-3 border ${
+                    errors.password ? "border-red-500" : "border-gray-200"
+                  } placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all`}
                   placeholder="••••••••"
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
                 />
+                {errors.password && (
+                  <p className="mt-1 text-xs text-red-500">{errors.password.message}</p>
+                )}
               </div>
             </div>
 

@@ -10,16 +10,20 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Get,
   UseGuards,
   Req,
   Res,
   Logger,
+  BadRequestException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AtGuard } from './guards/at.guard';
 import { RtGuard } from './guards/rt.guard';
 import type { Request, Response } from 'express';
 import { UserRole } from '@prisma/client';
+import { SignupDto } from './dto/signup.dto';
+import { LoginDto } from './dto/login.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -35,15 +39,22 @@ export class AuthController {
   @Post('signup')
   @HttpCode(HttpStatus.CREATED)
   async signup(
-    @Body() signupDto: Record<string, any>,
+    @Body() signupDto: SignupDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     this.logger.log(`Signup attempt: ${signupDto.email}`);
+
+    // Prevent admin signup from the public endpoint for security
+    if (signupDto.role === UserRole.admin) {
+      this.logger.warn(`Security alert: Attempted admin signup for ${signupDto.email}`);
+      throw new BadRequestException('Administrator accounts cannot be created via the public signup endpoint.');
+    }
+
     const tokens = await this.authService.signup(
       signupDto.email,
       signupDto.password,
       signupDto.name,
-      signupDto.role as UserRole,
+      signupDto.role,
     );
 
     this.setCookies(res, tokens.access_token, tokens.refresh_token, {
@@ -62,7 +73,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(
-    @Body() loginDto: Record<string, any>,
+    @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     this.logger.log(`Login attempt: ${loginDto.email}`);
@@ -119,6 +130,25 @@ export class AuthController {
     );
     this.setCookies(res, tokens.access_token, tokens.refresh_token, user);
     return { success: true };
+  }
+
+  /**
+   * Validates the current session's access token.
+   * Useful for frontend route protection and initial page loads.
+   */
+  @UseGuards(AtGuard)
+  @Get('verify')
+  @HttpCode(HttpStatus.OK)
+  async verify(@Req() req: Request) {
+    const user = req.user as any;
+    return {
+      valid: true,
+      user: {
+        id: user.sub,
+        email: user.email,
+        role: user.role,
+      },
+    };
   }
 
   /**

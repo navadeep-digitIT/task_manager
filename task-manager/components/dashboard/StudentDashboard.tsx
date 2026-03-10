@@ -22,6 +22,7 @@ interface Task {
   deadline: string;
   is_personal: boolean;
   creator: { name: string; role: string };
+  assignments?: { id: number; status: string }[];
 }
 
 /**
@@ -71,6 +72,18 @@ export default function StudentDashboard() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  /**
+   * Updates the status of an assigned task.
+   */
+  const handleUpdateStatus = async (assignmentId: number, status: string) => {
+    try {
+      await api.post(`/tasks/assignment/${assignmentId}/status`, { status });
+      fetchData();
+    } catch (err: any) {
+      alert(err.message || "Failed to update status");
+    }
+  };
 
   /**
    * Searches for teachers by name to follow them.
@@ -227,14 +240,27 @@ export default function StudentDashboard() {
                         >
                           {t.is_personal ? "Personal" : "Assigned"}
                         </span>
+                        {!t.is_personal && t.assignments && t.assignments[0] && (
+                          <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest ${t.assignments[0].status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {t.assignments[0].status}
+                          </span>
+                        )}
                       </div>
                       <p className="text-sm font-bold text-gray-500 line-clamp-1">
                         {t.description || "No description."}
                       </p>
                       <div className="pt-1">{getRemainingDays(t.deadline)}</div>
                     </div>
-                    {/* Management Actions for personal tasks */}
+                    {/* Management Actions */}
                     <div className="flex items-center gap-2">
+                      {!t.is_personal && t.assignments && t.assignments[0] && t.assignments[0].status !== 'completed' && (
+                        <button
+                          onClick={() => handleUpdateStatus(t.assignments![0].id, 'completed')}
+                          className="px-4 py-2 bg-green-600 text-white rounded-xl font-black text-xs hover:bg-green-700 transition-all shadow-lg shadow-green-100"
+                        >
+                          Mark Complete
+                        </button>
+                      )}
                       {t.is_personal ? (
                         <>
                           <button

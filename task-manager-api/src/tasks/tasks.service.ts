@@ -60,7 +60,13 @@ export class TasksService {
           },
           take: limit,
           orderBy: { deadline: 'asc' },
-          include: { creator: { select: { name: true, role: true } } },
+          include: { 
+            creator: { select: { name: true, role: true } },
+            assignments: { 
+              where: { student_id: userId },
+              select: { id: true, status: true }
+            }
+          },
         }),
       };
     }
@@ -135,6 +141,27 @@ export class TasksService {
     }
 
     return { success: true };
+  }
+
+  /**
+   * Updates the status of a specific task assignment.
+   */
+  async updateAssignmentStatus(assignmentId: number, userId: number, status: string) {
+    const assignment = await this.prisma.taskAssignment.findUnique({
+      where: { id: assignmentId },
+    });
+
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    
+    // Security Check: Students can only update their own assignments
+    if (assignment.student_id !== userId) {
+      throw new ForbiddenException('You can only update your own assignments');
+    }
+
+    return this.prisma.taskAssignment.update({
+      where: { id: assignmentId },
+      data: { status },
+    });
   }
 
   /**

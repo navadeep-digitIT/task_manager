@@ -7,11 +7,15 @@
 const API_URL = process.env.NEXT_PUBLIC_Backend_URL;
 
 /**
- * Base request handler with error normalization.
+ * Global flag to prevent multiple simultaneous refresh attempts.
+ */
+let isRefreshing = false;
+
+/**
+ * Base request handler with error normalization and automatic token refreshing.
  * @param {string} endpoint - API endpoint (appended to BASE_URL).
  * @param {RequestInit} options - Standard fetch options.
  * @returns {Promise<any>} Parsed JSON response.
- * @throws {Error} normalized API or Network error.
  */
 async function request(endpoint: string, options: RequestInit = {}) {
   const headers = {
@@ -26,16 +30,39 @@ async function request(endpoint: string, options: RequestInit = {}) {
       credentials: "include", // Essential for cross-origin cookie support
     });
 
-    // Handle non-success responses
+    // Handle 401 Unauthorized: Attempt to refresh tokens
+    if (
+      response.status === 401 &&
+      !endpoint.includes("/auth/refresh") &&
+      !isRefreshing
+    ) {
+      isRefreshing = true;
+      try {
+        const refreshResponse = await fetch(`${API_URL}/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+        });
+
+        if (refreshResponse.ok) {
+          isRefreshing = false;
+          // Retry original request after successful refresh
+          return request(endpoint, options);
+        }
+      } catch (refreshErr) {
+        console.error("[API] Token refresh failed:", refreshErr);
+      } finally {
+        isRefreshing = false;
+      }
+
+      // If refresh fails or is ignored, notify the app to logout
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("unauthorized"));
+      }
+    }
+
+    // Handle other non-success responses
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      
-      // Global Auth Observer: Notify app when session expires
-      if (response.status === 401) {
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("unauthorized"));
-        }
-      }
       throw new Error(errorData.message || `API Error: ${response.status}`);
     }
 

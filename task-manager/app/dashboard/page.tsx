@@ -10,10 +10,27 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { api } from "@/lib/api";
-import AdminDashboard from "@/components/dashboard/AdminDashboard";
-import TeacherDashboard from "@/components/dashboard/TeacherDashboard";
-import StudentDashboard from "@/components/dashboard/StudentDashboard";
+
+/**
+ * Performance Improvement: Lazy loading role-specific dashboards.
+ * This reduces the initial JavaScript bundle size by only loading the necessary dashboard.
+ */
+const AdminDashboard = dynamic(() => import("@/components/dashboard/AdminDashboard"), {
+  loading: () => <div className="h-64 flex items-center justify-center text-gray-400">Loading Admin Dashboard...</div>,
+  ssr: false, // Client-side specific components
+});
+
+const TeacherDashboard = dynamic(() => import("@/components/dashboard/TeacherDashboard"), {
+  loading: () => <div className="h-64 flex items-center justify-center text-gray-400">Loading Teacher Dashboard...</div>,
+  ssr: false,
+});
+
+const StudentDashboard = dynamic(() => import("@/components/dashboard/StudentDashboard"), {
+  loading: () => <div className="h-64 flex items-center justify-center text-gray-400">Loading Student Dashboard...</div>,
+  ssr: false,
+});
 
 /**
  * User Interface definition for typed session data.
