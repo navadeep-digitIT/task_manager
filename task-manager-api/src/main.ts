@@ -1,6 +1,6 @@
 /**
  * @file main.ts
- * @description Entry point for the NestJS application. 
+ * @description Entry point for the NestJS application.
  * Configures global middleware, CORS, prefixing, and starts the HTTP server.
  */
 
@@ -10,6 +10,8 @@ import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import compression from 'compression';
+import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 
 /**
  * Bootstraps the NestJS application.
@@ -17,6 +19,12 @@ import helmet from 'helmet';
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
+
+  // Enable Gzip/Brotli compression to reduce payload size
+  app.use(compression());
+
+  // Use a global exception filter to sanitize error messages for the client
+  app.useGlobalFilters(new GlobalExceptionFilter());
 
   // Set global API versioning prefix
   app.setGlobalPrefix('api/v1');
@@ -35,7 +43,7 @@ async function bootstrap() {
       },
     }),
   );
-  
+
   // Enable cookie parsing for secure JWT storage
   app.use(cookieParser());
 
@@ -65,7 +73,7 @@ async function bootstrap() {
   });
 
   const port = process.env.PORT || 4000;
-  
+
   // Bind to 0.0.0.0 to allow access from local network if needed
   await app.listen(port, '0.0.0.0');
   logger.log(`Server running on http://localhost:${port}`);

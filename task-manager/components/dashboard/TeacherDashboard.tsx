@@ -30,11 +30,17 @@ interface Task {
  * TeacherDashboard Component
  * Core functionality includes classroom management and targeted task distribution.
  */
-export default function TeacherDashboard() {
+export default function TeacherDashboard({ 
+  initialStudents = [], 
+  initialTasks = [] 
+}: { 
+  initialStudents?: User[], 
+  initialTasks?: Task[] 
+}) {
   // classroom and task data
-  const [students, setStudents] = useState<User[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [students, setStudents] = useState<User[]>(initialStudents);
+  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [loading, setLoading] = useState(initialStudents.length === 0);
 
   // Modal control states
   const [showTaskModal, setShowTaskModal] = useState(false);
@@ -54,7 +60,8 @@ export default function TeacherDashboard() {
    * Fetches linked students and tasks created by this teacher.
    */
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    // Only show loading if we don't have initial data to prevent flash
+    if (students.length === 0) setLoading(true);
     try {
       const [studentsData, tasksData] = await Promise.all([
         api.get("/users/my-students"),
@@ -62,16 +69,19 @@ export default function TeacherDashboard() {
       ]);
       setStudents(studentsData.data || []);
       setTasks(tasksData.data || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[TeacherDashboard] Classroom sync error:", err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [students.length]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    // If we have initial data, we might not need to fetch immediately
+    if (initialStudents.length === 0 && initialTasks.length === 0) {
+      fetchData();
+    }
+  }, [fetchData, initialStudents.length, initialTasks.length]);
 
   /**
    * Handles submission for new assignments or task updates.

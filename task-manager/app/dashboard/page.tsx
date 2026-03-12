@@ -1,135 +1,88 @@
 /**
  * @file dashboard/page.tsx
- * @description Main dashboard entry point. 
- * Handles session validation via cookies and dynamically renders the appropriate dashboard 
- * based on the authenticated user's role.
+ * @description Server-side dashboard entry point.
+ * Fetches initial session and task data on the server to eliminate loading waterfalls.
  */
 
-"use client";
-
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import dynamic from "next/dynamic";
-import { api } from "@/lib/api";
+import LogoutButton from "@/components/dashboard/LogoutButton";
+
+// Dynamic imports for role-specific dashboards (client-side interactive)
+const AdminDashboard = dynamic(
+  () => import("@/components/dashboard/AdminDashboard"),
+  {
+    ssr: true,
+  },
+);
+
+const TeacherDashboard = dynamic(
+  () => import("@/components/dashboard/TeacherDashboard"),
+  {
+    ssr: true,
+  },
+);
+
+const StudentDashboard = dynamic(
+  () => import("@/components/dashboard/StudentDashboard"),
+  {
+    ssr: true,
+  },
+);
 
 /**
- * Performance Improvement: Lazy loading role-specific dashboards.
- * This reduces the initial JavaScript bundle size by only loading the necessary dashboard.
+ * Server-side data fetcher for the dashboard.
  */
-const AdminDashboard = dynamic(() => import("@/components/dashboard/AdminDashboard"), {
-  loading: () => <div className="h-64 flex items-center justify-center text-gray-400">Loading Admin Dashboard...</div>,
-  ssr: false, // Client-side specific components
-});
+async function getInitialData(role: string, accessToken: string) {
+  const apiUrl =
+    process.env.NEXT_PUBLIC_Backend_URL || "http://localhost:4000/api/v1";
 
-const TeacherDashboard = dynamic(() => import("@/components/dashboard/TeacherDashboard"), {
-  loading: () => <div className="h-64 flex items-center justify-center text-gray-400">Loading Teacher Dashboard...</div>,
-  ssr: false,
-});
+  try {
+    const headers = { Cookie: `access_token=${accessToken}` };
 
-const StudentDashboard = dynamic(() => import("@/components/dashboard/StudentDashboard"), {
-  loading: () => <div className="h-64 flex items-center justify-center text-gray-400">Loading Student Dashboard...</div>,
-  ssr: false,
-});
+    if (role === "teacher") {
+      const [studentsRes, tasksRes] = await Promise.all([
+        fetch(`${apiUrl}/users/my-students`, { headers }),
+        fetch(`${apiUrl}/tasks/my?limit=50`, { headers }),
+      ]);
+      return {
+        initialStudents: (await studentsRes.json()).data || [],
+        initialTasks: (await tasksRes.json()).data || [],
+      };
+    }
 
-/**
- * User Interface definition for typed session data.
- */
-interface User {
-  id: number;
-  name: string;
-  email: string;
-  role: "admin" | "teacher" | "student";
+    if (role === "student") {
+      const [tasksRes, teachersRes] = await Promise.all([
+        fetch(`${apiUrl}/tasks/my?limit=50`, { headers }),
+        fetch(`${apiUrl}/users/my-teachers`, { headers }),
+      ]);
+      return {
+        initialTasks: (await tasksRes.json()).data || [],
+        initialTeachers: (await teachersRes.json()).data || [],
+      };
+    }
+  } catch (error) {
+    console.error("[Dashboard RSC] Initial fetch failed:", error);
+  }
+  return {};
 }
 
-/**
- * DashboardPage Component
- * Orchestrates the user experience after authentication.
- */
-export default function DashboardPage() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
+export default async function DashboardPage() {
+  const cookieStore = await cookies();
+  const userCookie = cookieStore.get("user");
+  const accessToken = cookieStore.get("access_token")?.value;
 
-  useEffect(() => {
-    /**
-     * Helper to retrieve and parse a specific cookie by name.
-     * @param {string} name - Name of the cookie.
-     * @returns {any | null} Parsed JSON content or null.
-     */
-    const getCookie = (name: string) => {
-      try {
-        const value = `; ${document.cookie}`;
-        const parts = value.split(`; ${name}=`);
-        if (parts.length === 2) {
-          const cookieValue = parts.pop()?.split(";").shift();
-          if (!cookieValue) return null;
-          return JSON.parse(decodeURIComponent(cookieValue));
-        }
-      } catch (err) {
-        console.error(`Error parsing cookie ${name}:`, err);
-      }
-      return null;
-    };
-
-    /**
-     * Resets session and redirects to login on unauthorized access.
-     */
-    const handleUnauthorized = () => {
-      document.cookie = "user=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-      router.push("/login");
-    };
-
-    // Listen for custom 401 events from the API utility
-    window.addEventListener("unauthorized", handleUnauthorized);
-
-    // Initial session validation
-    const userObj = getCookie("user");
-    if (userObj && userObj.role) {
-      setUser(userObj);
-      setLoading(false);
-    } else {
-      console.log("[Dashboard] No valid session cookie, redirecting to login.");
-      router.push("/login");
-    }
-
-    return () => window.removeEventListener("unauthorized", handleUnauthorized);
-  }, [router]);
-
-  /**
-   * Performs logout by notifying the backend and clearing local cookies.
-   */
-  const handleLogout = async () => {
-    try {
-      await api.post("/auth/logout");
-    } catch (err) {
-      console.error("Logout error:", err);
-    } finally {
-      // Ensure session is cleared even if network call fails
-      document.cookie = "user=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-      router.push("/");
-    }
-  };
-
-  // Loading state prevents layout shift or flashing unauthorized content
-  if (loading || !user) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-gray-400 font-black text-xl animate-pulse uppercase tracking-widest">
-            Initializing Session...
-          </p>
-          <p className="text-gray-300 text-xs mt-2 font-bold">
-            Verifying credentials and loading environment
-          </p>
-        </div>
-      </div>
-    );
+  if (!userCookie || !accessToken) {
+    redirect("/login");
   }
+
+  const user = JSON.parse(decodeURIComponent(userCookie.value));
+  const initialData = await getInitialData(user.role, accessToken);
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
-      {/* Dashboard Header: Contextual user info and logout */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
@@ -158,23 +111,17 @@ export default function DashboardPage() {
                   {user.role}
                 </span>
               </div>
-              <button
-                onClick={handleLogout}
-                className="bg-gray-900 text-white hover:bg-black px-6 py-2.5 rounded-xl text-xs font-black transition-all active:scale-95 uppercase tracking-widest shadow-lg shadow-gray-200"
-              >
-                Log out
-              </button>
+              <LogoutButton />
             </div>
           </div>
         </div>
       </header>
 
-      {/* Role-Based Rendering Logic */}
       <main className="flex-grow p-6 md:p-12">
         <div className="max-w-7xl mx-auto">
           {user.role === "admin" && <AdminDashboard />}
-          {user.role === "teacher" && <TeacherDashboard />}
-          {user.role === "student" && <StudentDashboard />}
+          {user.role === "teacher" && <TeacherDashboard {...initialData} />}
+          {user.role === "student" && <StudentDashboard {...initialData} />}
         </div>
       </main>
 

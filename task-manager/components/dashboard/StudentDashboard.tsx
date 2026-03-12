@@ -29,11 +29,17 @@ interface Task {
  * StudentDashboard Component
  * Features task tracking, personal task CRUD, and teacher search/follow functionality.
  */
-export default function StudentDashboard() {
+export default function StudentDashboard({
+  initialTasks = [],
+  initialTeachers = [],
+}: {
+  initialTasks?: Task[];
+  initialTeachers?: User[];
+}) {
   // Data State
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [teachers, setTeachers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [teachers, setTeachers] = useState<User[]>(initialTeachers);
+  const [loading, setLoading] = useState(initialTasks.length === 0);
 
   // Teacher Interaction State
   const [teacherSearch, setTeacherSearch] = useState("");
@@ -54,7 +60,7 @@ export default function StudentDashboard() {
    * Fetches active tasks and the list of followed teachers.
    */
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    if (tasks.length === 0) setLoading(true);
     try {
       const [tasksData, teachersData] = await Promise.all([
         api.get("/tasks/my?limit=50"),
@@ -67,11 +73,13 @@ export default function StudentDashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tasks.length]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (initialTasks.length === 0 && initialTeachers.length === 0) {
+      fetchData();
+    }
+  }, [fetchData, initialTasks.length, initialTeachers.length]);
 
   /**
    * Updates the status of an assigned task.

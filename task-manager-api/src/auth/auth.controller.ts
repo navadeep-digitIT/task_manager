@@ -24,6 +24,7 @@ import type { Request, Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
+import { Throttle } from '@nestjs/throttler';
 
 @Controller('auth')
 export class AuthController {
@@ -33,9 +34,11 @@ export class AuthController {
 
   /**
    * Registers a new user and sets initial session cookies.
+   * Limits new registrations to 5 per minute to prevent mass account creation.
    * @param signupDto User registration data.
    * @param res Express response object.
    */
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('signup')
   @HttpCode(HttpStatus.CREATED)
   async signup(
@@ -67,9 +70,11 @@ export class AuthController {
 
   /**
    * Authenticates a user and establishes a secure session.
+   * Strictly limited to 5 attempts per minute per IP to defend against brute-force.
    * @param loginDto Credentials.
    * @param res Express response object.
    */
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(

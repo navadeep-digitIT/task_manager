@@ -48,6 +48,8 @@ model Task {
   creator     User             @relation("TaskCreator", fields: [creator_id], references: [id], onDelete: Cascade)
   assignments TaskAssignment[]
 
+  @@index([creator_id]) // Speeds up Teacher dashboard and personal task lookups
+  @@index([deadline])   // Speeds up sorting by due date
   @@map("tasks")
 }
 
@@ -61,6 +63,8 @@ model TaskAssignment {
   task    Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
   student User @relation(fields: [student_id], references: [id], onDelete: Cascade)
 
+  @@index([student_id]) // Speeds up Student dashboard assigned task lookups
+  @@index([status])     // Speeds up filtering by completion status
   @@unique([task_id, student_id])
   @@map("task_assignments")
 }

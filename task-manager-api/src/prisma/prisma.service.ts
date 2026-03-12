@@ -1,7 +1,7 @@
 /**
  * @file prisma/prisma.service.ts
  * @description Enhanced Prisma Client service.
- * Manages the database connection pool using the native 'pg' driver adapter 
+ * Manages the database connection pool using the native 'pg' driver adapter
  * for improved reliability and lifecycle management.
  */
 
@@ -19,17 +19,29 @@ export class PrismaService
   private pool: Pool;
 
   constructor(configService: ConfigService) {
-    // 1. Create a native PostgreSQL connection pool
     const connectionString = configService.get<string>('DATABASE_URL');
-    const pool = new Pool({ connectionString });
 
-    // 2. Configure the Prisma Adapter for PostgreSQL
+    /**
+     * Database Connection Pool Configuration
+     * Optimized for high-concurrency and efficient resource sharing.
+     */
+    const pool = new Pool({
+      connectionString,
+      max: configService.get<number>('DB_POOL_MAX'), // Max concurrent connections
+      idleTimeoutMillis: 30000, // Close idle connections after 30s
+      connectionTimeoutMillis: 2000, // Fail fast if connection cannot be established
+      maxUses: 7500, // Close and replace a connection after 7500 uses to prevent memory leaks
+    });
+
+    // Configure the Prisma Adapter for PostgreSQL
     const adapter = new PrismaPg(pool);
 
-    // 3. Initialize the parent PrismaClient with the adapter and logging
     super({
       adapter,
-      log: ['query', 'error', 'warn'],
+      log:
+        configService.get<string>('NODE_ENV') === 'production'
+          ? ['error', 'warn']
+          : ['query', 'error', 'warn'],
     });
 
     this.pool = pool;

@@ -155,8 +155,7 @@ export class AuthService {
       this.jwtService.signAsync(
         { sub: userId, email, role },
         {
-          secret:
-            this.configService.get<string>('JWT_ACCESS_SECRET') || 'at-secret',
+          secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
           expiresIn: '15m',
         },
       ),
